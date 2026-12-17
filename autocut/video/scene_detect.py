@@ -8,6 +8,8 @@ Cutting the video into scene-bounded chunks BEFORE keyframe extraction is
 how we keep VLM token cost down: a 30-min video typically has ~150 scenes;
 sending one keyframe per scene means ~150 frames at the VLM instead of
 54000 frames at 30 fps.
+
+The frames are read by our ffmpeg, not by OpenCV: see ``frame_stream``.
 """
 
 from __future__ import annotations
@@ -15,9 +17,10 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
-from scenedetect import ContentDetector, SceneManager, open_video
+from scenedetect import ContentDetector, SceneManager
 
 from autocut.models import Scene
+from autocut.video.frame_stream import FFmpegVideoStream
 
 
 class SceneDetectError(RuntimeError):
@@ -45,7 +48,7 @@ def detect_scenes(
         raise SceneDetectError(f"input file does not exist: {path}")
 
     try:
-        video_stream = open_video(str(path))
+        video_stream = FFmpegVideoStream(path)
     except Exception as exc:
         raise SceneDetectError(f"failed to open video for scene detection: {exc}") from exc
 
@@ -58,6 +61,8 @@ def detect_scenes(
         raw_scenes = manager.get_scene_list()
     except Exception as exc:
         raise SceneDetectError(f"scene detection failed: {exc}") from exc
+    finally:
+        video_stream.close()
 
     if not raw_scenes:
         full_duration = video_stream.duration.seconds

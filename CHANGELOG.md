@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-17
+
+### Fixed
+
+- **Intel Macs: scene detection no longer hangs forever.** PySceneDetect read
+  frames through OpenCV, and the opencv-python wheel for Intel Macs is built
+  without ffmpeg: it falls back to AVFoundation, which cannot read many
+  videos (h264 4:4:4 and 4:2:2 10 bit hang, h264/hevc 4:2:0 fail at the end).
+  A frame it could not read made the position NaN, PySceneDetect's decoding
+  thread died without signalling the end, and `detect_scenes` waited on its
+  queue forever. Frames now come from our own ffmpeg
+  (`autocut.video.frame_stream`), the same reader on every platform: each
+  decoded frame exactly once with its real time, colours converted with
+  BT.601 as OpenCV does, so the scenes found are those of the OpenCV reader
+  (compared on real event videos, h264/hevc 8 and 10 bit, ProRes, up to
+  4K, variable frame rate: same cuts). A stuck ffmpeg is stopped
+  after 60 s and reported as an error. Found by a downstream CI run
+  (cutman-ai) on `macos-15-intel`.
+
 ## [0.1.0-beta.2] - 2026-07-29
 
 ### Fixed
