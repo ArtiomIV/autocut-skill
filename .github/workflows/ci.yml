@@ -39,7 +39,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Install ffmpeg (macOS)
-        if: startsWith(matrix.os, 'macos')
+        if: matrix.os == 'macos-latest'
         run: brew install ffmpeg
 
       - name: Install ffmpeg (Windows)
@@ -51,6 +51,19 @@ jobs:
         run: |
           uv venv --python ${{ matrix.python-version }}
           uv pip install -e ".[dev]"
+
+      # `brew install ffmpeg` did not finish in 15 minutes on macos-15-intel
+      # (2026-12-17). static-ffmpeg is autocut's own fallback; it prints
+      # while downloading, so the path is written to GITHUB_PATH directly.
+      - name: Install ffmpeg (Intel Mac)
+        if: matrix.os == 'macos-15-intel'
+        run: >-
+          uv run python -c "import os; from static_ffmpeg.run import get_or_fetch_platform_executables_else_raise as get;
+          d = os.path.dirname(get()[0]); open(os.environ['GITHUB_PATH'], 'a').write(d + chr(10))"
+
+      # The integration tests skip themselves without ffmpeg: make sure it is there.
+      - name: ffmpeg version
+        run: ffmpeg -version
 
       - name: Ruff lint
         run: uv run ruff check .
