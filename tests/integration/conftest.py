@@ -68,7 +68,9 @@ def _make_video_with_audio_step(out_path: Path, duration: float = 4.0) -> Path:
     # plumbing entirely.
     audio_src = (
         f"aevalsrc=if(gte(t\\,{half})\\,0.5*sin(2*PI*440*t)\\,0):"
-        f"duration={duration}:sample_rate=16000"
+        # 48 kHz like real footage: ffmpeg 9.1's AAC encoder hangs forever on
+        # this silence-then-tone step at 16 kHz (CI, 2026-12-17).
+        f"duration={duration}:sample_rate=48000"
     )
     args = [
         "ffmpeg",
